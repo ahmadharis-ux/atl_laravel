@@ -196,7 +196,7 @@ body{min-height:100vh}
 <div class="text-center mt-3 fs-12">
   <a href="{{ route('legacy-migration.login') }}" class="lnk">User lama? Klik di sini</a>
 </div>
-@if (config('services.google.client_id'))
+@if (config('services.google.enabled') && config('services.google.client_id'))
 <div class="divider">atau</div>
 <a href="{{ route('auth.google.redirect') }}" class="btn-alt">@include('partials.google-logo')Masuk dengan Google</a>
 @endif

@@ -277,6 +277,7 @@ class AuthFlowTest extends TestCase
             'two_factor_secret' => TwoFactorAuthentication::generateSecret(),
             'two_factor_confirmed_at' => now(),
         ]);
+        $this->enableGoogleSignIn();
         $this->fakeGoogleUser($user->email);
 
         $this->get(route('auth.google.callback'))->assertRedirect(route('two-factor.challenge'));
@@ -287,6 +288,7 @@ class AuthFlowTest extends TestCase
     public function test_google_login_revokes_the_password_of_an_unverified_account(): void
     {
         $user = User::factory()->unverified()->create(['password' => 'attacker-password']);
+        $this->enableGoogleSignIn();
         $this->fakeGoogleUser($user->email);
 
         $this->get(route('auth.google.callback'));
@@ -306,10 +308,33 @@ class AuthFlowTest extends TestCase
 
     public function test_google_redirect_returns_to_login_when_not_configured(): void
     {
+        config()->set('services.google.enabled', true);
         config()->set('services.google.client_id', '');
 
         $this->get(route('auth.google.redirect'))
             ->assertRedirect(route('login'))
             ->assertSessionHasErrors('email');
+    }
+
+    public function test_google_sign_in_is_disabled_by_default(): void
+    {
+        $this->assertFalse((bool) config('services.google.enabled'));
+
+        $this->get(route('login'))->assertOk()->assertDontSee('Masuk dengan Google');
+        $this->get(route('register'))->assertOk()->assertDontSee('Daftar dengan Google');
+
+        $this->get(route('auth.google.redirect'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+
+        $this->get(route('auth.google.callback'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('email');
+    }
+
+    private function enableGoogleSignIn(): void
+    {
+        config()->set('services.google.enabled', true);
+        config()->set('services.google.client_id', 'test-client-id');
     }
 }

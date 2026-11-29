@@ -191,7 +191,7 @@ body{min-height:100vh}
   <label class="chk mb-4"><input type="checkbox" name="terms" required><span>Saya menyetujui <a href="{{ route('pages.terms') }}" target="_blank" rel="noopener" class="lnk">Syarat &amp; Ketentuan</a> dan <a href="{{ route('pages.privacy') }}" target="_blank" rel="noopener" class="lnk">Kebijakan Privasi</a>.</span></label>
   <button type="submit" class="btn-main">Buat akun<span class="ms">arrow_forward</span></button>
 </form>
-@if (config('services.google.client_id'))
+@if (config('services.google.enabled') && config('services.google.client_id'))
 <div class="divider">atau</div>
 <a href="{{ route('auth.google.redirect') }}" class="btn-alt">@include('partials.google-logo')Daftar dengan Google</a>
 @endif

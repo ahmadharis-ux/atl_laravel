@@ -16,6 +16,10 @@ class SocialiteController extends Controller
 {
     public function redirect(): SymfonyRedirectResponse
     {
+        if (! (bool) config('services.google.enabled')) {
+            return $this->disabled();
+        }
+
         if ((string) config('services.google.client_id') === '') {
             return redirect()->route('login')->withErrors(['email' => 'Login Google belum dikonfigurasi.']);
         }
@@ -25,6 +29,10 @@ class SocialiteController extends Controller
 
     public function callback(): RedirectResponse
     {
+        if (! (bool) config('services.google.enabled')) {
+            return $this->disabled();
+        }
+
         try {
             $googleUser = Socialite::driver('google')->user();
         } catch (\Throwable) {
@@ -72,5 +80,10 @@ class SocialiteController extends Controller
         return redirect()->intended(
             $user->can('dashboard.view') ? route('admin.dashboard') : route('dashboard'),
         );
+    }
+
+    private function disabled(): RedirectResponse
+    {
+        return redirect()->route('login')->withErrors(['email' => 'Login Google sedang dinonaktifkan.']);
     }
 }
