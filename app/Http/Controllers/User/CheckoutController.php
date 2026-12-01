@@ -150,6 +150,12 @@ class CheckoutController extends Controller
                     throw ValidationException::withMessages(['product' => 'Stok produk habis.']);
                 }
 
+                // --- TAMBAHAN: Tolak Digiflazz dengan status_seller_sku=0 ---
+                if ($item->provider === Product::PROVIDER_DIGIFLAZZ && $item->status_seller_sku == 0) {
+                    throw ValidationException::withMessages(['product' => 'Produk ini saat ini tidak tersedia di provider. Silakan pilih produk lain.']);
+                }
+                // -------------------------------------------------------
+
                 $amount = $item->priceFor($account);
                 $fee = match ($method) {
                     PaymentMethod::Qris => $midtrans->qrisFee($amount),

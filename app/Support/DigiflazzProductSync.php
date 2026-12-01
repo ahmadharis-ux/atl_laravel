@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Product;
 use App\Models\Seller;
 use App\Models\Type;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -16,9 +17,22 @@ use Illuminate\Support\Str;
  * Master data (brand, kategori, tipe, seller) dibuat otomatis dari nama
  * yang dikirim Digiflazz. Produk di-upsert berdasarkan `code`
  * (buyer_sku_code) sehingga pengaturan markup milik admin tidak tertimpa.
+ *
+ * Produk Digiflazz di katalog lokal yang TIDAK ada lagi di pricelist
+ * dinonaktifkan, supaya katalog selalu sama dengan Digiflazz.
  */
 final class DigiflazzProductSync
 {
+    /**
+     * Respons dengan produk lebih sedikit dari ini dianggap tidak lengkap.
+     */
+    private const MIN_ITEMS = 50;
+
+    /**
+     * Respons harus minimal sekian persen dari jumlah produk lokal.
+     */
+    private const MIN_RATIO = 0.5;
+
     /**
      * Kolom yang ikut diperbarui saat produk sudah ada.
      *
@@ -49,24 +63,74 @@ final class DigiflazzProductSync
     public function __construct(private readonly Digiflazz $client) {}
 
     /**
-     * Sinkronkan produk untuk satu jenis pembayaran dan kembalikan jumlahnya.
+     * Sinkronkan produk untuk satu jenis pembayaran.
+     *
+     * @param  bool  $dryRun  hanya hitung perbedaan, tidak menulis apa pun
+     * @param  array<int, array<string, mixed>>|null  $rawItems  pricelist yang sudah diambil;
+     *                                                           bila null, diambil dari Digiflazz
+     * @return array{received:int,new:int,missing:int,safe:bool,applied:bool}
      */
-    public function sync(ProductPaymentType $type = ProductPaymentType::Prabayar): int
-    {
+    public function sync(
+        ProductPaymentType $type = ProductPaymentType::Prabayar,
+        bool $dryRun = false,
+        ?array $rawItems = null,
+    ): array {
         $cmd = $type === ProductPaymentType::Prabayar ? 'prepaid' : 'pasca';
 
-        $rows = collect($this->client->priceList($cmd))
-            ->filter(fn (array $item): bool => filled($item['buyer_sku_code'] ?? null))
-            ->keyBy('buyer_sku_code')
+        $items = collect($rawItems ?? $this->client->priceList($cmd))
+            ->filter(fn ($item): bool => is_array($item) && filled($item['buyer_sku_code'] ?? null))
+            ->keyBy('buyer_sku_code');
+
+        $existingCodes = Product::query()
+            ->where('provider', Product::PROVIDER_DIGIFLAZZ)
+            ->where('payment_type', $type->value)
+            ->pluck('code')
+            ->map(fn ($code): string => (string) $code);
+
+        $receivedCodes = $items->keys()->map(fn ($code): string => (string) $code);
+
+        $newCodes = $receivedCodes->diff($existingCodes);
+        $missingCodes = $existingCodes->diff($receivedCodes)->values();
+
+        // Pengaman: respons kecil/parsial tidak boleh mematikan katalog.
+        $safe = $items->count() >= self::MIN_ITEMS
+            && ($existingCodes->isEmpty() || $items->count() >= $existingCodes->count() * self::MIN_RATIO);
+
+        $result = [
+            'received' => $items->count(),
+            'new' => $newCodes->count(),
+            'missing' => $missingCodes->count(),
+            'safe' => $safe,
+            'applied' => false,
+        ];
+
+        if ($dryRun || ! $safe) {
+            return $result;
+        }
+
+        // Dihitung sebelum transaksi: membuat master data (brand, kategori, seller).
+        $rows = $items
             ->map(fn (array $item): array => $this->toRow($item, $type))
             ->values()
             ->all();
 
-        foreach (array_chunk($rows, 500) as $chunk) {
-            Product::upsert($chunk, uniqueBy: ['code'], update: self::UPDATABLE);
-        }
+        DB::transaction(function () use ($rows, $missingCodes, $type): void {
+            foreach (array_chunk($rows, 500) as $chunk) {
+                Product::upsert($chunk, uniqueBy: ['code'], update: self::UPDATABLE);
+            }
 
-        return count($rows);
+            foreach ($missingCodes->chunk(500) as $codes) {
+                Product::query()
+                    ->where('provider', Product::PROVIDER_DIGIFLAZZ)
+                    ->where('payment_type', $type->value)
+                    ->whereIn('code', $codes->all())
+                    ->update(['status' => false, 'status_seller_sku' => 0]);
+            }
+        });
+
+        $result['applied'] = true;
+
+        return $result;
     }
 
     /**
@@ -75,6 +139,9 @@ final class DigiflazzProductSync
      */
     private function toRow(array $item, ProductPaymentType $type): array
     {
+        $buyerActive = (bool) ($item['buyer_product_status'] ?? false);
+        $sellerActive = (bool) ($item['seller_product_status'] ?? false);
+
         return [
             'code' => (string) $item['buyer_sku_code'],
             'provider' => Product::PROVIDER_DIGIFLAZZ,
@@ -94,8 +161,9 @@ final class DigiflazzProductSync
             'end_cut_off' => $this->time($item['end_cut_off'] ?? null),
             'seller_sku_code' => (string) $item['buyer_sku_code'],
             'seller_sku_desc' => $item['desc'] ?? null,
-            'status' => (bool) ($item['buyer_product_status'] ?? false),
-            'status_seller_sku' => ($item['seller_product_status'] ?? false) ? 1 : 0,
+            // Aktif hanya bila buyer DAN seller sama-sama aktif.
+            'status' => $buyerActive && $sellerActive,
+            'status_seller_sku' => $sellerActive ? 1 : 0,
             'last_update' => now(),
         ];
     }

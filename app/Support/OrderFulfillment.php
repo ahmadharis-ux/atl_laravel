@@ -62,6 +62,14 @@ final class OrderFulfillment
                 testing: Digiflazz::sandbox(),
             );
         } catch (Throwable $e) {
+            // Jika HTTP 400 dengan status "Gagal" dan RC definitif → markFailed + refund saldo
+            if (self::isDefinitiveDigiflazzFailure($e)) {
+                self::markFailed($order, 'Transaksi dibatalkan oleh Digiflazz (RC definitif): ' . $e->getMessage());
+                return; // Order sudah berstatus Failed, jangan lanjut ke applyResult
+            }
+
+            // Untuk error lain (timeout, 5xx, HTTP 400 tanpa body "Gagal" definitif,
+            // "IP Anda...", auth/saldo error, jaringan): rethrow seperti sekarang
             TransactionLogger::error('digiflazz.topup_failed', 'Gagal mengirim transaksi ke Digiflazz.', $e, [
                 'order_number' => $order->order_number,
                 'provider_ref' => $order->provider_ref,
@@ -70,6 +78,7 @@ final class OrderFulfillment
             throw $e;
         }
 
+        // Hanya jalankan applyResult bila tidak ada definitive failure (return di atas)
         self::applyResult($order, $data);
     }
 
@@ -278,6 +287,63 @@ final class OrderFulfillment
         OrderNotifier::failed($order, $order->payment_method === PaymentMethod::Saldo
             ? 'Dana telah dikembalikan ke saldomu.'
             : 'Silakan hubungi admin untuk pengembalian dana.');
+    }
+
+    /**
+     * Cek apakah exception dari Digiflazz adalah kegagalan definitif
+     * yang memerlukan markFailed (status Failed + refund saldo jika Saldo).
+     *
+     * Kondisi definitif:
+     * - HTTP 400
+     * - Body JSON berisi data.status = "Gagal"
+     * - RC dalam daftar definitif (sekarang: 43 = "SKU tidak ditemukan/non-aktif")
+     *
+     * Kasus yang BUKAN definitif (akan rethrow):
+     * - Timeout, 5xx, koneksi error
+     * - HTTP 400 tanpa data.status = "Gagal" definitif
+     * - Pesan "IP Anda..."
+     * - Error autentikasi/saldo deposit
+     */
+    private static function isDefinitiveDigiflazzFailure(Throwable $e): bool
+    {
+        // Hanya HttpResponseException
+        if (! $e instanceof \Illuminate\Http\Exceptions\HttpResponseException) {
+            return false;
+        }
+
+        $response = $e->getResponse();
+        if (! $response) {
+            return false;
+        }
+
+        $status = $response->status();
+        if ($status !== 400) {
+            return false;
+        }
+
+        // Parse body JSON
+        $content = $response->getContent();
+        if ($content === '' || $content === null) {
+            return false;
+        }
+
+        $body = json_decode($content, true);
+        if ($body === null) {
+            return false;
+        }
+
+        // Cek data.status = "Gagal"
+        $data = $body['data'] ?? [];
+        if (! isset($data['status']) || strtolower($data['status']) !== 'gagal') {
+            return false;
+        }
+
+        // Cek RC definitif
+        $rc = isset($data['rc']) ? (int) $data['rc'] : 0;
+        // Daftar RC definitif (mulai dengan 43 = SKU tidak ditemukan/non-aktif)
+        $definitiveRcs = [43];
+        // TODO: bisa diperluas dengan RC lain yang pasti menandai kegagalan produk
+        return in_array($rc, $definitiveRcs);
     }
 
     /**

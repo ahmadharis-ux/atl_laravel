@@ -39,6 +39,7 @@ class DigiflazzFulfillmentTest extends TestCase
             'category_id' => $category->id,
             'cost_price' => 10_000,
             'markup_value' => 0,
+            'status_seller_sku' => 1,
             'unlimited_stock' => true,
         ], $attributes));
     }
@@ -109,7 +110,7 @@ class DigiflazzFulfillmentTest extends TestCase
         $this->assertSame(200, $order->provider_admin);
     }
 
-    public function test_a_failed_transaction_refunds_balance_and_restores_stock(): void
+    public function test_a_failed_transaction_refunds_balance_and_restocks(): void
     {
         Http::fake([
             'api.digiflazz.com/*' => Http::response(['data' => [
@@ -171,10 +172,7 @@ class DigiflazzFulfillmentTest extends TestCase
     public function test_a_repeated_failure_webhook_refunds_only_once(): void
     {
         $user = User::factory()->create(['balance' => 90_000]);
-        $order = $this->order([
-            'user_id' => $user->getKey(),
-            'provider_ref' => 'TRX-DOUBLE-1',
-        ]);
+        $order = $this->order(['user_id' => $user->getKey(), 'provider_ref' => 'TRX-DOUBLE-1']);
 
         $payload = ['ref_id' => 'TRX-DOUBLE-1', 'status' => 'Gagal', 'message' => 'stok habis'];
 
@@ -304,5 +302,98 @@ class DigiflazzFulfillmentTest extends TestCase
         $this->assertSame(OrderStatus::Processing, $order->fresh()->status);
 
         Queue::assertPushed(SendDigiflazzTransaction::class);
+    }
+
+    /**
+     * RC 43 -> order failed, saldo kembali sekali, tidak ada refund ganda saat dijalankan ulang.
+     */
+    public function test_rc_43_triggers_refund_once_no_double_refund(): void
+    {
+        Http::fake([
+            'api.digiflazz.com/*' => Http::response(['data' => [
+                'status' => 'Gagal',
+                'rc' => '43',
+                'message' => 'SKU tidak ditemukan atau Non-Aktif',
+            ]]),
+        ]);
+
+        $user = User::factory()->create(['balance' => 50_000]);
+        $product = $this->product(['unlimited_stock' => false, 'stock' => 1, 'sold_count' => 0]);
+        $order = $this->order(['user_id' => $user->getKey(), 'product_id' => $product->getKey()]);
+
+        (new SendDigiflazzTransaction($order->getKey()))->handle();
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Failed, $order->status);
+        $this->assertNotNull($order->refunded_at);
+
+        $user->refresh();
+        $this->assertSame(50_000, $user->balance);
+
+        (new SendDigiflazzTransaction($order->getKey()))->handle();
+
+        $user->refresh();
+        $this->assertSame(50_000, $user->balance);
+
+        $this->assertDatabaseCount('wallet_transactions', [
+            'user_id' => $user->getKey(),
+            'type' => WalletTransactionType::Refund->value,
+            'reference_id' => $order->getKey(),
+        ], 1);
+    }
+
+    /**
+     * Timeout -> tetap processing, tidak ada refund.
+     */
+    public function test_timeout_keeps_order_processing_no_refund(): void
+    {
+        $user = User::factory()->create(['balance' => 50_000]);
+        $product = $this->product(['unlimited_stock' => false, 'stock' => 1, 'sold_count' => 0]);
+        $order = $this->order(['user_id' => $user->getKey(), 'product_id' => $product->getKey()]);
+
+        $job = new SendDigiflazzTransaction($order->getKey());
+        $job->failed(new RuntimeException('Connection timed out after 15000ms'));
+
+        $order->refresh();
+        $this->assertSame(OrderStatus::Processing, $order->fresh()->status);
+        $this->assertNull($order->fresh()->refunded_at);
+        $this->assertSame(50_000, $user->fresh()->balance);
+
+        $this->assertDatabaseHas('transaction_logs', [
+            'order_id' => $order->getKey(),
+            'event' => 'digiflazz.status_unknown',
+        ]);
+    }
+
+    /**
+     * Checkout menolak produk digiflazz dengan status_seller_sku=0 tanpa memotong saldo.
+     */
+    public function test_checkout_rejects_digiflazz_status_seller_sku_zero(): void
+    {
+        $user = User::factory()->create(['balance' => 50_000]);
+        $product = Product::factory()->create([
+            'status' => true,
+            'provider' => Product::PROVIDER_DIGIFLAZZ,
+            'code' => 'ML-TEST',
+            'status_seller_sku' => 0,
+            'unlimited_stock' => true,
+            'cost_price' => 10_000,
+            'markup_value' => 0,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('checkout.store', $product), [
+                'target' => '123456789',
+                'payment_method' => 'saldo',
+                'pin' => '123456',
+            ]);
+
+        $user->refresh();
+        $this->assertSame(50_000, $user->balance);
+
+        $this->assertDatabaseMissing('orders', [
+            'user_id' => $user->getKey(),
+            'product_id' => $product->getKey(),
+        ]);
     }
 }
