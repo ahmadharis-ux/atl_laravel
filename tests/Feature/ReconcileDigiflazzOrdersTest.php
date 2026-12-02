@@ -103,4 +103,22 @@ class ReconcileDigiflazzOrdersTest extends TestCase
 
         Http::assertNothingSent();
     }
+
+    public function test_an_order_older_than_one_minute_is_reconciled_with_the_shorter_threshold(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'api.digiflazz.com/*' => Http::response(['data' => [
+                'status' => 'Gagal',
+                'rc' => '14',
+                'message' => 'Nomor tujuan salah',
+            ]]),
+        ]);
+
+        $order = $this->order(['processed_at' => Carbon::now()->subMinutes(2)]);
+
+        $this->artisan('digiflazz:reconcile-orders', ['--minutes' => 1])->assertSuccessful();
+
+        $this->assertSame(OrderStatus::Failed, $order->fresh()->status);
+    }
 }
