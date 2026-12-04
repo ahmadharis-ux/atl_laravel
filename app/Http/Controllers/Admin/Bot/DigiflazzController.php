@@ -27,6 +27,7 @@ class DigiflazzController extends Controller
 
         return view('admin.bot.digiflazz.index', [
             'configs' => $configs,
+            'hasActiveConfig' => BotDigiflazzConfig::query()->where('is_active', true)->exists(),
         ]);
     }
 

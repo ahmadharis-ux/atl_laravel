@@ -14,9 +14,16 @@
             <p class="tx-mute fs-12 m-0">Kelola konfigurasi scraper Digiflazz. Masukkan cookies & CSRF token, lalu jalankan sync.</p>
         </div>
         @can('products.update')
-            <a href="{{ route('admin.bot.digiflazz.create') }}" class="btn-navy">
-                <span class="ms ms-sm align-middle me-1">add</span>Tambah Konfigurasi
-            </a>
+            <div class="d-flex flex-wrap gap-2">
+                @if ($hasActiveConfig)
+                    <a href="{{ route('admin.bot.digiflazz.products.index') }}" class="btn-soft">
+                        <span class="ms ms-sm align-middle me-1">inventory_2</span>Tambah Produk
+                    </a>
+                @endif
+                <a href="{{ route('admin.bot.digiflazz.create') }}" class="btn-navy">
+                    <span class="ms ms-sm align-middle me-1">add</span>Tambah Konfigurasi
+                </a>
+            </div>
         @endcan
     </div>
 

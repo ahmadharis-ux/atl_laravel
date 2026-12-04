@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\Bot\DigiflazzController;
+use App\Http\Controllers\Admin\Bot\DigiflazzProductController;
 use App\Http\Controllers\Admin\BrandController;
 use App\Http\Controllers\Admin\CustomerTopup\ProductController;
 use App\Http\Controllers\Admin\CustomerTopup\TopupController;
@@ -182,6 +183,14 @@ Route::middleware(['auth', 'admin'])->group(function () {
         Route::get('/{digiflazz}/edit', [DigiflazzController::class, 'edit'])->middleware('permission:products.update')->name('edit');
         Route::put('/{digiflazz}', [DigiflazzController::class, 'update'])->middleware('permission:products.update')->name('update');
         Route::delete('/{digiflazz}', [DigiflazzController::class, 'destroy'])->middleware('permission:products.update')->name('destroy');
+
+        Route::get('/products', [DigiflazzProductController::class, 'index'])->middleware('permission:products.update')->name('products.index');
+        Route::get('/products/{productId}/edit', [DigiflazzProductController::class, 'edit'])
+            ->where('productId', '[A-Za-z0-9_-]+')
+            ->middleware('permission:products.update')->name('products.edit');
+        Route::post('/products/{productId}', [DigiflazzProductController::class, 'store'])
+            ->where('productId', '[A-Za-z0-9_-]+')
+            ->middleware('permission:products.update')->name('products.store');
 
         Route::get('/sync', [DigiflazzController::class, 'syncIndex'])->middleware('permission:products.view')->name('sync.index');
         Route::get('/sync/{syncLog}', [DigiflazzController::class, 'syncShow'])->middleware('permission:products.view')->name('sync.show');

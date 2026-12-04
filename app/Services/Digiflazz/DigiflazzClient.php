@@ -167,9 +167,21 @@ class DigiflazzClient
     public function scrapeProducts(): array
     {
         $response = $this->request('GET', 'https://member.digiflazz.com/api/v1/buyer/product/closed');
-        $data = $response['data']['data'] ?? [];
 
-        return is_array($data) ? $data : [];
+        if (! $response['success']) {
+            $message = data_get($response['data'], 'message');
+            $detail = is_string($message) && $message !== '' ? ': '.$message : '';
+
+            throw new \RuntimeException('Gagal mengambil daftar produk Digiflazz'.$detail);
+        }
+
+        $products = data_get($response, 'data.data');
+
+        if (! is_array($products)) {
+            throw new \RuntimeException('Respons daftar produk Digiflazz tidak valid.');
+        }
+
+        return $products;
     }
 
     // ── STEP 2 — Ambil seller per produk ─────────────────────────
@@ -337,11 +349,12 @@ class DigiflazzClient
 
     // ── Update produk ke seller terpilih ─────────────────────────
     /**
-     * POST update produk ke seller terpilih. Duplikat otomatis dihapus.
+     * POST update produk ke seller terpilih.
      *
+     * @param  bool  $deleteDuplicateOnConflict  Hapus produk duplikat bila integrasi yang memanggil mengharuskannya
      * @return array{status: string, http_code: int, response: mixed}
      */
-    public function updateProduct(array $product, array $chosen): array
+    public function updateProduct(array $product, array $chosen, bool $deleteDuplicateOnConflict = true): array
     {
         $body = array_merge($product, [
             'price' => $chosen['price'] ?? null,
@@ -371,6 +384,8 @@ class DigiflazzClient
         }
 
         if (
+            $deleteDuplicateOnConflict
+            &&
             $response['http_code'] === 400
             && str_contains($response['data']['message'] ?? '', 'Produk dan Seller sudah ada sebelumnya')
         ) {

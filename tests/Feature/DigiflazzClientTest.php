@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\Digiflazz\DigiflazzClient;
 use App\Support\Digiflazz;
 use App\Support\DigiflazzException;
 use Illuminate\Http\Client\RequestException;
@@ -91,6 +92,19 @@ class DigiflazzClientTest extends TestCase
         $this->expectExceptionMessage('Digiflazz error [83]: limit');
 
         (new Digiflazz('user', 'key'))->priceList();
+    }
+
+    public function test_scrape_products_throws_when_member_api_returns_an_error(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'member.digiflazz.com/api/v1/buyer/product/closed' => Http::response(['message' => 'Unavailable'], 503),
+        ]);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Gagal mengambil daftar produk Digiflazz: Unavailable');
+
+        (new DigiflazzClient('session=abc', 'csrf-token', '', 'xsrf-token'))->scrapeProducts();
     }
 
     public function test_transaction_status_check_throws_on_http_failure(): void
