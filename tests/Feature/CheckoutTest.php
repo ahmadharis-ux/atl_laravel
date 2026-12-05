@@ -404,8 +404,31 @@ class CheckoutTest extends TestCase
             ->get(route('orders.index'))
             ->assertOk()
             ->assertSee($mine->order_number)
-            ->assertSee('Pesanan API')
+            ->assertSee('H2H / API')
             ->assertDontSee($other->order_number);
+    }
+
+    public function test_user_can_view_the_dedicated_h2h_report_tab(): void
+    {
+        $user = User::factory()->create(['balance' => 1_000_000]);
+        $h2h = Order::factory()->create([
+            'user_id' => $user->getKey(),
+            'source' => 'api',
+            'amount' => 15_000,
+        ]);
+        $web = Order::factory()->create([
+            'user_id' => $user->getKey(),
+            'source' => 'web',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('orders.index', ['tab' => 'h2h']))
+            ->assertOk()
+            ->assertSee('Laporan Transaksi H2H')
+            ->assertSee('Total Transaksi H2H')
+            ->assertSee('Tren 14 Hari Terakhir')
+            ->assertSee($h2h->order_number)
+            ->assertDontSee($web->order_number);
     }
 
     public function test_a_user_cannot_view_or_pay_another_users_order(): void

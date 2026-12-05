@@ -206,7 +206,10 @@
                                 <li class="mb-2">Pastikan saldo cukup sebelum mengirim pesanan API. <a href="{{ route('deposits.create') }}">Isi saldo</a>.</li>
                                 <li>Buat pesanan dan pantau statusnya melalui <a href="{{ route('settings.reseller.docs') }}#doc-pesanan">panduan pesanan API</a>.</li>
                             </ol>
-                            <a href="{{ route('settings.reseller.docs') }}" class="btn-soft">Buka Dokumentasi API</a>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a href="{{ route('settings.reseller.docs') }}" class="btn-soft">Buka Dokumentasi API</a>
+                                <a href="{{ route('orders.index', ['tab' => 'h2h']) }}" class="btn-soft">Lihat Laporan H2H</a>
+                            </div>
                         </x-ui.card>
                     </div>
             </div>
