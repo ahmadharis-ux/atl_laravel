@@ -28,6 +28,7 @@ use App\Http\Controllers\User\PinController as UserPinController;
 use App\Http\Controllers\User\ProductController as UserProductController;
 use App\Http\Controllers\User\PulsaController as UserPulsaController;
 use App\Http\Controllers\User\ResellerController as UserResellerController;
+use App\Http\Controllers\User\ResellerDashboardController as UserResellerDashboardController;
 use App\Http\Controllers\User\SaldoController as UserSaldoController;
 use App\Http\Controllers\User\SearchHistoryController as UserSearchHistoryController;
 use App\Http\Controllers\User\SettingsController as UserSettingsController;
@@ -175,6 +176,7 @@ Route::middleware(['auth', 'non-admin', 'verified', 'pin.set'])->group(function 
         ->name('settings.pin.change.reset.store');
 
     Route::get('/pengaturan/reseller', [UserResellerController::class, 'show'])->middleware('feature:reseller')->name('settings.reseller');
+    Route::get('/pengaturan/reseller/dashboard', UserResellerDashboardController::class)->middleware('feature:reseller')->name('settings.reseller.dashboard');
     Route::get('/pengaturan/reseller/dokumentasi', [UserResellerController::class, 'docs'])->middleware('feature:reseller')->name('settings.reseller.docs');
     Route::post('/pengaturan/reseller/aktifkan', [UserResellerController::class, 'activate'])
         ->middleware('feature:reseller')->middleware('throttle:5,1')->name('settings.reseller.activate');

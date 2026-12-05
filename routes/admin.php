@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\Report\OverviewController;
 use App\Http\Controllers\Admin\Report\ProductReportController;
 use App\Http\Controllers\Admin\Report\ProviderReportController;
 use App\Http\Controllers\Admin\ResellerController;
+use App\Http\Controllers\Admin\ResellerDashboardController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\SearchController;
 use App\Http\Controllers\Admin\TicketController;
@@ -78,6 +79,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/transactions/{order}/sync-digiflazz', [TransactionController::class, 'syncDigiflazz'])->middleware('permission:transactions.update')->name('transactions.sync-digiflazz');
 
     Route::get('/resellers', [ResellerController::class, 'index'])->middleware('permission:resellers.view')->name('resellers.index');
+    Route::get('/resellers/dashboard', ResellerDashboardController::class)->middleware('permission:resellers.view')->name('resellers.dashboard');
     Route::post('/resellers/{reseller}/status', [ResellerController::class, 'updateStatus'])
         ->middleware('permission:resellers.update')->name('resellers.status.update');
 

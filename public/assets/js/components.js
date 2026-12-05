@@ -877,6 +877,15 @@
     showModal(el);
   }
 
+  function submitConfirmedForm(form, submitter) {
+    if (!form) return;
+    if (form.requestSubmit) {
+      form.requestSubmit(submitter || undefined);
+      return;
+    }
+    form.submit();
+  }
+
   function showCheckoutConfirmError(message) {
     var el = document.querySelector('.ap-checkout-confirm-dialog');
     var summary = el ? el.querySelector('.ap-checkout-confirm') : null;
@@ -1005,6 +1014,8 @@
       var trig = e.target.closest('[data-confirm]');
       if (trig) {
         e.preventDefault();
+        // Simpan tombol submit yang diklik agar form tetap terkirim setelah konfirmasi.
+        var submitter = e.target.closest('button[type="submit"], input[type="submit"]');
         var isLink = trig.tagName === 'A' && trig.getAttribute('href');
         confirmAction(
           {
@@ -1015,11 +1026,16 @@
           },
           function () {
             if (trig.dataset.submitForm) {
-              var form = document.getElementById(trig.dataset.submitForm);
-              if (form) { if (form.requestSubmit) form.requestSubmit(); else form.submit(); }
+              submitConfirmedForm(document.getElementById(trig.dataset.submitForm), null);
               return;
             }
             if (trig.dataset.href) { window.location = trig.dataset.href; return; }
+            // `data-confirm` boleh dipasang di <form> atau langsung di tombol submit.
+            var form = trig.tagName === 'FORM' ? trig : (submitter ? submitter.form : null);
+            if (form) {
+              submitConfirmedForm(form, form.contains(submitter) ? submitter : null);
+              return;
+            }
             trig.dispatchEvent(new CustomEvent('confirm:accept', { bubbles: true }));
             if (isLink) window.location = trig.href;
           }

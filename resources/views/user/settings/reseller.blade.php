@@ -181,6 +181,11 @@
                 </div>
             </div>
             <div class="d-flex flex-wrap gap-2">
+                @if (in_array($user->reseller_status, [null, 'active'], true))
+                    <a href="{{ route('settings.reseller.dashboard') }}" class="btn-navy">
+                        <span class="ms ms-sm align-middle">space_dashboard</span> Dashboard Penjualan
+                    </a>
+                @endif
                 <a href="{{ route('settings.reseller.docs') }}" class="btn-soft">Dokumentasi API</a>
             </div>
         </div>

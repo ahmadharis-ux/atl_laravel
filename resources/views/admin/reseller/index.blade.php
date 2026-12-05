@@ -11,6 +11,11 @@
             <h1 class="fw-bold fs-4 m-0">Laporan Akses API</h1>
             <p class="tx-mute fs-12 m-0">Tinjau pengajuan, kelola akses API, dan pantau penggunaan API terakhir.</p>
         </div>
+        @can('resellers.view')
+            <a href="{{ route('admin.resellers.dashboard') }}" class="btn-soft">
+                <span class="ms ms-sm align-middle">space_dashboard</span> Dashboard Penjualan
+            </a>
+        @endcan
     </div>
 
     @if (session('status'))
