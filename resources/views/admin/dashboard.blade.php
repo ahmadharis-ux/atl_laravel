@@ -60,7 +60,7 @@
                 <div class="d-flex align-items-center justify-content-between pb-2">
                     <div>
                         <h3 class="fw-bold fs-5 m-0">Tren 7 Hari Terakhir</h3>
-                        <p class="fs-12 tx-mute m-0">Jumlah transaksi &amp; pendapatan harian.</p>
+                        <p class="fs-12 tx-mute m-0">Beli biasa vs H2H &amp; pendapatan harian.</p>
                     </div>
                     <a href="{{ route('admin.transactions.index') }}" class="fw-semibold tx-teal">Selengkapnya</a>
                 </div>

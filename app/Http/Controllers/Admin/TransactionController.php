@@ -36,6 +36,7 @@ class TransactionController extends Controller
                 });
             })
             ->when($request->filled('status'), fn ($query) => $query->where('status', $request->query('status')))
+            ->when($request->filled('source'), fn ($query) => $query->where('source', $request->query('source')))
             ->when($request->filled('payment_method'), fn ($query) => $query->where('payment_method', $request->query('payment_method')))
             ->latest('id')
             ->paginate($this->perPage($request))
@@ -45,6 +46,7 @@ class TransactionController extends Controller
             'orders' => $orders,
             'listRoute' => route('admin.transactions.index'),
             'statusOptions' => collect(OrderStatus::cases())->mapWithKeys(fn (OrderStatus $s) => [$s->value => $s->label()])->all(),
+            'sourceOptions' => ['web' => 'Web / Biasa', 'api' => 'H2H / API'],
             'methodOptions' => collect(PaymentMethod::cases())->mapWithKeys(fn (PaymentMethod $m) => [$m->value => $m->label()])->all(),
         ];
 

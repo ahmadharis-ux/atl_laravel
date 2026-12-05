@@ -24,7 +24,7 @@
 
     <div class="card-ap r-card p-3 mb-4">
         <h3 class="fw-bold fs-6 m-0 mb-1">Tren 30 Hari Terakhir</h3>
-        <p class="fs-12 tx-mute mb-3">Jumlah transaksi &amp; pendapatan harian (harian terbaru — tidak terpengaruh filter periode).</p>
+        <p class="fs-12 tx-mute mb-3">Beli biasa vs H2H &amp; pendapatan harian (harian terbaru — tidak terpengaruh filter periode).</p>
         <x-ui.chart id="chartOverview" type="line" :config="$report['chart']" />
     </div>
 

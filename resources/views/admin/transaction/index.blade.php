@@ -24,6 +24,7 @@
         search-placeholder="No. transaksi / tujuan / pengguna"
         :filters="[
             ['name' => 'status', 'label' => 'Semua Status', 'options' => $statusOptions, 'value' => request('status')],
+            ['name' => 'source', 'label' => 'Semua Sumber', 'options' => $sourceOptions, 'value' => request('source')],
             ['name' => 'payment_method', 'label' => 'Semua Metode', 'options' => $methodOptions, 'value' => request('payment_method')],
         ]"
         :columns="[
@@ -32,6 +33,7 @@
             ['label' => 'Pengguna'],
             ['label' => 'Produk'],
             ['label' => 'Tujuan'],
+            ['label' => 'Sumber'],
             ['label' => 'Metode'],
             ['label' => 'Jumlah', 'class' => 'text-end'],
             ['label' => 'Status'],

@@ -223,15 +223,25 @@ final class OverviewReport
     {
         $days = collect(range(0, 29))->map(fn (int $i): string => today()->subDays(29 - $i)->toDateString());
 
-        $byDay = $orders->groupBy(fn (Order $order): string => $order->created_at->toDateString());
+        $dayKey = fn (Order $order): string => $order->created_at->toDateString();
+
+        $byDay = $orders->groupBy($dayKey);
+
+        $webCounts = $orders
+            ->filter(fn (Order $order): bool => in_array($order->source, [null, 'web'], true))
+            ->groupBy($dayKey)
+            ->map->count();
+        $h2hCounts = $orders->where('source', 'api')
+            ->groupBy($dayKey)
+            ->map->count();
 
         return [
             'data' => [
                 'labels' => $days->map(fn (string $day): string => Carbon::parse($day)->locale('id')->translatedFormat('d M'))->all(),
                 'datasets' => [
                     [
-                        'label' => 'Transaksi',
-                        'data' => $days->map(fn (string $day): int => $byDay->get($day)?->count() ?? 0)->all(),
+                        'label' => 'Beli Biasa',
+                        'data' => $days->map(fn (string $day): int => $webCounts[$day] ?? 0)->all(),
                         'borderColor' => '#00696f',
                         'backgroundColor' => 'rgba(159,240,247,.35)',
                         'fill' => true,
@@ -239,9 +249,18 @@ final class OverviewReport
                         'yAxisID' => 'y',
                     ],
                     [
+                        'label' => 'Beli H2H',
+                        'data' => $days->map(fn (string $day): int => $h2hCounts[$day] ?? 0)->all(),
+                        'borderColor' => '#a76b00',
+                        'backgroundColor' => 'rgba(167,107,0,.12)',
+                        'fill' => true,
+                        'tension' => 0.35,
+                        'yAxisID' => 'y',
+                    ],
+                    [
                         'label' => 'Pendapatan',
                         'data' => $days->map(fn (string $day): int => (int) ($byDay->get($day)?->where('status', OrderStatus::Success)->sum('amount') ?? 0))->all(),
-                        'borderColor' => '#a76b00',
+                        'borderColor' => '#1f4e79',
                         'fill' => false,
                         'tension' => 0.35,
                         'yAxisID' => 'y1',

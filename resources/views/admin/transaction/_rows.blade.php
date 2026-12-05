@@ -23,6 +23,13 @@
                 'confirm_danger' => true,
             ];
         }
+
+        [$sourceLabel, $sourceTone] = match ($order->source) {
+            'api' => ['H2H / API', 'bg-gold tx-gold'],
+            'store_cash' => ['Toko · Tunai', 'bg-sky-l tx-navy'],
+            'store_qris' => ['Toko · QRIS', 'bg-sky-l tx-navy'],
+            default => ['Web / Biasa', 'bg-tealc-m tx-tealt'],
+        };
     @endphp
     <tr>
         <td class="tx-mute fs-12 text-nowrap">{{ $order->created_at->locale('id')->translatedFormat('d M Y H:i') }}</td>
@@ -41,6 +48,7 @@
                 <span class="tx-mute">({{ $order->target_zone }})</span>
             @endif
         </td>
+        <td><span class="pill {{ $sourceTone }}">{{ $sourceLabel }}</span></td>
         <td>
             <span class="pill bg-tealc-m tx-tealt">{{ $order->payment_method->label() }}</span>
             @if ($order->payment_channel)
@@ -59,6 +67,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="9" class="text-center tx-mute py-4">Belum ada transaksi yang cocok.</td>
+        <td colspan="10" class="text-center tx-mute py-4">Belum ada transaksi yang cocok.</td>
     </tr>
 @endforelse

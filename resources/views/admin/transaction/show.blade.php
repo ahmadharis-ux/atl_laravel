@@ -90,6 +90,13 @@
                         @endif
                     </dd>
 
+                    <dt class="col-sm-4 tx-mute fw-normal">Sumber</dt>
+                    <dd class="col-sm-8 m-0 fw-semibold">
+                        <span class="pill {{ match ($order->source) { 'api' => 'bg-gold tx-gold', 'store_cash', 'store_qris' => 'bg-sky-l tx-navy', default => 'bg-tealc-m tx-tealt' } }}">
+                            {{ match ($order->source) { 'api' => 'H2H / API', 'store_cash' => 'Toko · Tunai', 'store_qris' => 'Toko · QRIS', default => 'Web / Biasa' } }}
+                        </span>
+                    </dd>
+
                     <dt class="col-sm-4 tx-mute fw-normal">Jumlah</dt>
                     <dd class="col-sm-8 m-0 fw-semibold">Rp {{ number_format($order->amount, 0, ',', '.') }}</dd>
 

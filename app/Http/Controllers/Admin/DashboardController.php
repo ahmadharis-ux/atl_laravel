@@ -68,7 +68,7 @@ class DashboardController extends Controller
     }
 
     /**
-     * Grafik jumlah transaksi & pendapatan 7 hari terakhir.
+     * Grafik jumlah transaksi biasa vs H2H & pendapatan 7 hari terakhir.
      *
      * @return array<string, mixed>
      */
@@ -78,12 +78,19 @@ class DashboardController extends Controller
 
         $orders = Order::query()
             ->where('created_at', '>=', $start)
-            ->get(['created_at', 'amount', 'status']);
+            ->get(['created_at', 'amount', 'status', 'source']);
 
-        $counts = $orders->groupBy(fn (Order $order) => $order->created_at->toDateString())
+        $dayKey = fn (Order $order): string => $order->created_at->toDateString();
+
+        $webCounts = $orders
+            ->filter(fn (Order $order): bool => in_array($order->source, [null, 'web'], true))
+            ->groupBy($dayKey)
+            ->map->count();
+        $h2hCounts = $orders->where('source', 'api')
+            ->groupBy($dayKey)
             ->map->count();
         $revenue = $orders->where('status', OrderStatus::Success)
-            ->groupBy(fn (Order $order) => $order->created_at->toDateString())
+            ->groupBy($dayKey)
             ->map(fn ($group) => (int) $group->sum('amount'));
 
         $days = collect(range(6, 0))->map(fn (int $i) => today()->subDays($i));
@@ -93,8 +100,8 @@ class DashboardController extends Controller
                 'labels' => $days->map(fn ($day) => $day->locale('id')->translatedFormat('d M'))->all(),
                 'datasets' => [
                     [
-                        'label' => 'Transaksi',
-                        'data' => $days->map(fn ($day) => $counts[$day->toDateString()] ?? 0)->all(),
+                        'label' => 'Beli Biasa',
+                        'data' => $days->map(fn ($day) => $webCounts[$day->toDateString()] ?? 0)->all(),
                         'borderColor' => '#00696f',
                         'backgroundColor' => 'rgba(159,240,247,.35)',
                         'fill' => true,
@@ -102,10 +109,19 @@ class DashboardController extends Controller
                         'yAxisID' => 'y',
                     ],
                     [
+                        'label' => 'Beli H2H',
+                        'data' => $days->map(fn ($day) => $h2hCounts[$day->toDateString()] ?? 0)->all(),
+                        'borderColor' => '#a76b00',
+                        'backgroundColor' => 'rgba(167,107,0,.12)',
+                        'fill' => true,
+                        'tension' => 0.35,
+                        'yAxisID' => 'y',
+                    ],
+                    [
                         'label' => 'Pendapatan',
                         'data' => $days->map(fn ($day) => $revenue[$day->toDateString()] ?? 0)->all(),
-                        'borderColor' => '#a76b00',
-                        'backgroundColor' => 'rgba(167,107,0,.15)',
+                        'borderColor' => '#1f4e79',
+                        'backgroundColor' => 'rgba(31,78,121,.10)',
                         'fill' => false,
                         'tension' => 0.35,
                         'yAxisID' => 'y1',

@@ -136,6 +136,33 @@ class AdminTransactionTest extends TestCase
             ->assertDontSee($pending->order_number);
     }
 
+    public function test_transaction_list_shows_and_filters_by_source(): void
+    {
+        $admin = $this->admin();
+        $web = Order::factory()->create([
+            'order_number' => 'TRX-20261010-WEBSRC',
+            'source' => 'web',
+        ]);
+        $h2h = Order::factory()->create([
+            'order_number' => 'TRX-20261010-H2HSRC',
+            'source' => 'api',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('admin.transactions.index'))
+            ->assertOk()
+            ->assertSee($web->order_number)
+            ->assertSee($h2h->order_number)
+            ->assertSee('Web / Biasa')
+            ->assertSee('H2H / API');
+
+        $this->actingAs($admin)
+            ->get(route('admin.transactions.index', ['source' => 'api']))
+            ->assertOk()
+            ->assertSee($h2h->order_number)
+            ->assertDontSee($web->order_number);
+    }
+
     public function test_transaction_detail_shows_logs_including_stack_trace(): void
     {
         $admin = $this->admin();
